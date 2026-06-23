@@ -1,0 +1,14 @@
+# Core data + classical baseline
+numpy>=1.26,<2.0
+pandas>=2.1
+scikit-learn>=1.4
+lightgbm>=4.3
+pyarrow>=14.0
+matplotlib>=3.8
+
+# Deep learning stack (pinned for compatibility; see README if install fails)
+torch>=2.1,<2.5
+pytorch-lightning>=2.1,<2.5
+darts>=0.30,<0.32
+gluonts>=0.14,<0.16
+pytorch-forecasting>=1.0.0,<2.0

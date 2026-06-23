@@ -1,0 +1,30 @@
+"""Project configuration: paths, quantiles, and backtest geometry."""
+
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DATA_RAW_DIR = PROJECT_ROOT / "data" / "raw"
+RESULTS_DIR = PROJECT_ROOT / "results"
+METRICS_CSV = RESULTS_DIR / "metrics.csv"
+
+HOUR_SEASON_COL = "hour_season"
+DEFAULT_TARGET_ENCODING_SMOOTHING = 10.0
+
+QUANTILES = [0.1, 0.5, 0.9]
+QUANTILE_LABELS = {0.1: "P10", 0.5: "P50", 0.9: "P90"}
+
+RANDOM_SEED = 42
+
+TARGET_COL = "load_mw"
+VALID_TIME_COL = "valid_time"
+
+# Autoregressive features (same defaults as wind-quantile-forecast Week 3)
+DEFAULT_LAGS: tuple[int, ...] = (1, 6, 12, 24, 48)
+DEFAULT_ROLL_WINDOWS: tuple[int, ...] = (24, 168)
+
+# Week 1 rolling-origin geometry (energy-ts-fundamentals notebook 06)
+HORIZON_H = 24
+N_SPLITS = 8
+STEP_H = 24
+WINDOW = "sliding"
+WINDOW_SIZE_H = 1440

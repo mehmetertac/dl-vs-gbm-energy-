@@ -1,2 +1,207 @@
-# dl-vs-gbm-energy-
-It tries to answer the question: `When does deep learning actually beat LightGBM on energy data? `
+# When does deep learning actually beat LightGBM on energy data?
+
+**Honest answer: rarely, and here's when.**
+
+Head-to-head comparison on the **same load-forecasting problem**: LightGBM-quantile vs DeepAR vs N-HiTS — scored on point + probabilistic metrics, training time, and deployment complexity.
+
+> **Blog-post deliverable.** This repo is the reproducible backbone for an honest write-up aimed at engineers who know *when not* to reach for deep learning. A flashy DL model is a weaker senior signal than a rigorous, apples-to-apples comparison that admits when GBMs win.
+
+---
+
+## Why it matters
+
+In dispatch and balancing, a day-ahead load forecast error does not stay in a notebook — it moves money and stability decisions:
+
+- **Imbalance charges** when forecasts miss and traders buy back in real-time markets.
+- **Reserve sizing** when operators hold extra spinning capacity against forecast uncertainty.
+- **Redispatch** when unexpected load shifts cause congestion on transmission lines.
+
+Recruiters and hiring managers value engineers who can **choose the right tool**, not the trendiest one. This project makes that choice explicit and reproducible.
+
+---
+
+## Problem statement
+
+Forecast **hourly electricity load** (MW) for the Germany–Luxembourg bidding zone (DE_LU, ENTSO-E Transparency) with a **24-hour horizon**, using three families of models:
+
+| Model | Library | Role |
+|-------|---------|------|
+| **LightGBM-quantile** | `lightgbm` | Strong tabular baseline with native quantile objective |
+| **DeepAR** | `gluonts` | Canonical autoregressive probabilistic RNN |
+| **N-HiTS** | `darts` | Modern neural hierarchical interpolation architecture |
+
+All models are evaluated on **identical test windows** from a rolling-origin backtest shared with Week 1 (`energy-ts-fundamentals`).
+
+---
+
+## Dataset
+
+Reused verbatim from Week 1 — no new data pull required for the comparison.
+
+| Field | Value |
+|-------|-------|
+| **Variable** | Hourly actual total load (`load_mw`) |
+| **Zone** | DE_LU (ENTSO-E Transparency) |
+| **Timezone** | `Europe/Berlin` |
+| **Artifact** | `data/raw/de_lu_load_hourly.parquet` |
+| **Preprocessing** | Sort, `1h` grid, interpolate gaps (`limit_direction="both"`) |
+
+Override path with env var `ENERGY_TS_LOAD_PARQUET` if the parquet lives elsewhere.
+
+---
+
+## Methodology / fairness
+
+### Rolling-origin splits (apples-to-apples test windows)
+
+Pinned config from Week 1 notebook `06_backtesting.ipynb`, exposed in [`src/data.py`](src/data.py):
+
+| Parameter | Value |
+|-----------|-------|
+| Horizon `h` | 24 h |
+| Folds | 8 |
+| Step | 24 h |
+| Window | Sliding |
+| Train window | 1,440 h (60 calendar days) |
+
+Every model is scored on the **same eight 24-hour test slices**. Point metrics are means across folds (`aggregate["mean"]`).
+
+### Training-window deviation (documented, principled)
+
+Classical models (LightGBM) use the **1,440 h sliding window** above. Deep learning models (DeepAR, N-HiTS) may use a **longer training context** because 60 days is too short to train a neural net meaningfully. This is the **one principled deviation** — test windows stay identical; only train length may differ. An expanding-window sensitivity check is planned.
+
+### Metrics (shared harness)
+
+All models are scored through [`src/evaluation/`](src/evaluation/) — ported from `wind-quantile-forecast` and locked to Week 1 split geometry:
+
+| Metric | Module | Notes |
+|--------|--------|-------|
+| Pinball loss (P10/P50/P90) | `evaluation.metrics` | Per-quantile; lower is better |
+| PI coverage (P10–P90) | `evaluation.metrics` | Nominal target 80 % |
+| CRPS | `evaluation.metrics` | Trapezoidal pinball integration over quantile knots |
+| MAE / RMSE / MAPE | `evaluation.metrics` | Point errors on P50 |
+| Training time | `evaluation.cv` | Wall-clock per fold (`train_time_sec`) |
+
+Run the LightGBM baseline: `py scripts/run_lgbm_baseline.py -v` → [`results/metrics.csv`](results/metrics.csv).
+
+**Operational:** deployment complexity (dependencies, GPU need, serialization) — qualitative column in results tables below.
+
+---
+
+## Results
+
+Per-fold metrics: [`results/metrics.csv`](results/metrics.csv) (`fold=0` row = mean across 8 folds).
+
+### Point forecast comparison
+
+| Model | MAE (MW) | RMSE (MW) | MAPE (%) | Train time (8 folds) | Deployment complexity |
+|-------|----------|-----------|----------|----------------------|----------------------|
+| LightGBM-quantile | **969** | **1,250** | **1.88** | ~18 s (CPU) | Low (CPU, single binary) |
+| DeepAR | — | — | — | — | Medium (PyTorch + GluonTS) |
+| N-HiTS | — | — | — | — | Medium (PyTorch + Darts) |
+
+*LightGBM baseline: Week 3 setup (100 trees, target-encoded `hour_season`, P10/P50/P90). Mean across 8 rolling-origin folds.*
+
+### Probabilistic forecast comparison
+
+| Model | Pinball (q=0.5) | CRPS | 80% PI coverage | Train time / fold |
+|-------|-----------------|------|-----------------|-------------------|
+| LightGBM-quantile | **484** | **563** | **70.3%** | ~2.3 s mean |
+| DeepAR | — | — | — | — |
+| N-HiTS | — | — | — | — |
+
+*PI coverage uses P10–P90 interval (nominal 80%). LightGBM is slightly under-calibrated on this run — DL comparison will use the same harness.*
+
+### When DL might win (hypotheses to test)
+
+- Longer history available (expanding window) where neural nets capture slow regime shifts GBMs miss.
+- Rich exogenous features (weather, holidays) where DL architectures integrate covariates more naturally.
+- Multi-horizon probabilistic calibration at extreme quantiles (tails matter for reserve sizing).
+
+---
+
+## Setup
+
+**Requirements:** Python ≥ 3.11.
+
+```powershell
+cd dl-vs-gbm-energy
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+pre-commit install
+```
+
+**Dependency note:** `darts`, `gluonts`, and `pytorch-forecasting` can conflict on PyTorch / Lightning versions. [`requirements.txt`](requirements.txt) pins a compatible stack. If `pip install` fails, install core deps first (`numpy`, `pandas`, `lightgbm`) and add DL libraries one at a time, or split into optional extras.
+
+---
+
+## Reproducibility
+
+1. **Verify data + splits:** open [`notebooks/01_setup_and_splits.ipynb`](notebooks/01_setup_and_splits.ipynb).
+2. **Run tests:** `pytest -q` (also enforced by pre-commit).
+3. **Run LightGBM baseline:** `py scripts/run_lgbm_baseline.py -v` → `results/metrics.csv`.
+4. **Run DL comparison** (next milestone): DeepAR / N-HiTS wrappers scored through the same `src/evaluation/` harness.
+
+---
+
+## Repository layout
+
+```
+dl-vs-gbm-energy/
+├── AGENTS.md              # Governance: file-size, docs, tests, hooks
+├── README.md              # This file (thesis + methodology + results stubs)
+├── requirements.txt       # Runtime deps (GBM + DL stack)
+├── requirements-dev.txt   # pytest, ruff, pre-commit
+├── pyproject.toml         # pytest + ruff config
+├── .pre-commit-config.yaml
+├── data/raw/              # de_lu_load_hourly.parquet (Week 1 reuse)
+├── src/
+│   ├── utils.py           # Load I/O, legacy metrics, rolling_origin_eval
+│   ├── data.py            # Canonical series + pinned backtest config
+│   ├── evaluation/        # Shared metrics harness (pinball, CRPS, CV, CSV)
+│   ├── features/          # Load feature matrix (calendar, lags, hour_season)
+│   └── models/            # LightGBM-quantile wrapper (+ DeepAR, N-HiTS TBD)
+├── notebooks/
+│   └── 01_setup_and_splits.ipynb
+├── results/               # metrics.csv (baseline + future model runs)
+├── scripts/
+│   ├── check_file_size.py
+│   └── run_lgbm_baseline.py
+└── tests/
+    ├── unit/
+    └── integration/
+```
+
+---
+
+## Governance
+
+See **[AGENTS.md](AGENTS.md)** for coding standards, documentation rules, testing requirements, and git hooks. Summary:
+
+- No source file > 1,000 lines.
+- Update docs before every push.
+- Every change ships at least minimal unit tests.
+- Pre-commit runs file-size check, `pytest`, and `ruff`.
+
+---
+
+## References
+
+| Resource | Link |
+|----------|------|
+| Governance config | [AGENTS.md](AGENTS.md) |
+| Metrics + rolling-origin | [src/utils.py](src/utils.py) |
+| Backtest config | [src/data.py](src/data.py) |
+| Week 1 source repo | [energy-ts-fundamentals](https://github.com/mehmetertac/energy-ts-fundamentals) (local sibling) |
+| Darts (N-HiTS) | [unit8co.github.io/darts](https://unit8co.github.io/darts/) |
+| GluonTS (DeepAR) | [ts.gluon.ai](https://ts.gluon.ai/) |
+| PyTorch Forecasting | [pytorch-forecasting.readthedocs.io](https://pytorch-forecasting.readthedocs.io/) |
+| LightGBM | [lightgbm.readthedocs.io](https://lightgbm.readthedocs.io/) |
+| Remote repo | [github.com/mehmetertac/dl-vs-gbm-energy-](https://github.com/mehmetertac/dl-vs-gbm-energy-.git) |
+
+---
+
+## License
+
+Apache-2.0 — see [LICENSE](LICENSE).
