@@ -28,3 +28,10 @@ N_SPLITS = 8
 STEP_H = 24
 WINDOW = "sliding"
 WINDOW_SIZE_H = 1440
+
+# DeepAR (GluonTS) defaults — longer train context via expanding window in series CV
+DEEPAR_PREDICTION_LENGTH = HORIZON_H
+DEEPAR_CONTEXT_LENGTH = 336  # 14 days of hourly context
+DEEPAR_NUM_SAMPLES = 200
+DEEPAR_TRAINER_EPOCHS = 20
+DEEPAR_MIN_TRAIN_H = WINDOW_SIZE_H  # at least Week 1 sliding window before each test cut

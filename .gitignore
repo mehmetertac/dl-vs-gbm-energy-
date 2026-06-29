@@ -22,8 +22,12 @@ wheels/
 
 # Virtual environments
 .venv/
+.venv.old/
 venv/
 ENV/
+
+# PyTorch Lightning training artifacts
+lightning_logs/
 
 # IDE
 .idea/

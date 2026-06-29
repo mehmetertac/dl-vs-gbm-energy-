@@ -53,6 +53,11 @@ def calendar_feature_columns() -> list[str]:
     return ["hour_sin", "hour_cos", "dow_sin", "dow_cos", "month", "is_weekend"]
 
 
+def covariate_feature_columns() -> list[str]:
+    """Return exogenous covariate columns for DeepAR (calendar; no weather in dataset)."""
+    return calendar_feature_columns()
+
+
 def lag_feature_columns(
     *,
     target_col: str = TARGET_COL,
@@ -76,6 +81,20 @@ def resolve_feature_columns(
     if include_hour_season:
         cols.append(HOUR_SEASON_COL)
     return cols
+
+
+def build_load_series_frame(
+    series: pd.Series | None = None,
+) -> pd.DataFrame:
+    """Build a time-indexed frame with target and calendar covariates for DeepAR.
+
+    Weather covariates are not included because the Week 1 load parquet has no
+    weather columns; calendar features match the exogenous part of the GBM setup.
+    """
+    y = series if series is not None else load_hourly_load_series()
+    df = y.to_frame(TARGET_COL).reset_index()
+    df.columns = [VALID_TIME_COL, TARGET_COL]
+    return add_calendar_features(df, datetime_col=VALID_TIME_COL)
 
 
 def build_load_modeling_table(

@@ -99,7 +99,7 @@ def crps_from_quantiles(
     )
     if len(qs) == 1:
         return float(2.0 * pinballs[0])
-    integral = float(np.trapezoid(pinballs, qs))
+    integral = float(np.trapz(pinballs, qs))
     return 2.0 * integral
 
 
@@ -211,4 +211,28 @@ def save_metrics_table(
     table = format_metrics_table(fold_metrics, include_mean=include_mean, model=model)
     table.to_csv(out_path, index=False, float_format="%.6f")
     logger.info("saved metrics table to %s (%d rows)", out_path, len(table))
+    return out_path
+
+
+def append_metrics_table(
+    fold_metrics: pd.DataFrame,
+    path: Path | str | None = None,
+    *,
+    include_mean: bool = True,
+    model: str | None = None,
+    replace_model: bool = True,
+) -> Path:
+    """Append model rows to an existing metrics CSV (replace same model when requested)."""
+    out_path = Path(path or METRICS_CSV)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    table = format_metrics_table(fold_metrics, include_mean=include_mean, model=model)
+
+    if out_path.exists():
+        existing = pd.read_csv(out_path)
+        if replace_model and model is not None and "model" in existing.columns:
+            existing = existing[existing["model"] != model]
+        table = pd.concat([existing, table], ignore_index=True)
+
+    table.to_csv(out_path, index=False, float_format="%.6f")
+    logger.info("appended metrics table to %s (%d rows)", out_path, len(table))
     return out_path

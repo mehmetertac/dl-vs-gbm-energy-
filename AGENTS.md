@@ -56,6 +56,7 @@ py scripts/check_file_size.py
 | Any code change | Update docs if behavior or API changed |
 | Before commit | `pre-commit` hooks pass (pytest + ruff + file-size) |
 | Before push | Docs current, all tests green |
+| First-time setup | Python 3.11 via `scripts/setup.ps1` (3.13 breaks DL pins) |
 
 ## References
 
@@ -69,7 +70,9 @@ Keep reading here when extending the project:
 | [src/evaluation/](src/evaluation/) | Shared metrics harness: pinball, CRPS, PI coverage, Week 1 CV, CSV export |
 | [src/features/](src/features/) | Load feature matrix for tabular quantile models |
 | [src/models/quantile_gbm.py](src/models/quantile_gbm.py) | Week 3 LightGBM-quantile wrapper |
+| [src/models/deepar.py](src/models/deepar.py) | GluonTS DeepAR wrapper (Student-t, sample quantiles) |
 | [scripts/run_lgbm_baseline.py](scripts/run_lgbm_baseline.py) | Run reference baseline → `results/metrics.csv` |
+| [scripts/run_deepar.py](scripts/run_deepar.py) | Run DeepAR CV → append `results/metrics.csv` |
 | [notebooks/01_setup_and_splits.ipynb](notebooks/01_setup_and_splits.ipynb) | Interactive split verification |
 | [requirements.txt](requirements.txt) | Runtime dependencies |
 | [requirements-dev.txt](requirements-dev.txt) | Dev / test / hook dependencies |

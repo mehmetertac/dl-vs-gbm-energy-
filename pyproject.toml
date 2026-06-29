@@ -7,12 +7,12 @@ name = "dl-vs-gbm-energy"
 version = "0.1.0"
 description = "Honest head-to-head: LightGBM-quantile vs DeepAR vs N-HiTS on energy load"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.13"
 license = { text = "Apache-2.0" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "scripts"]
 addopts = "-q"
 
 [tool.ruff]

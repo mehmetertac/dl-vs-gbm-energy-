@@ -1,4 +1,5 @@
 # Core data + classical baseline
+# Requires Python 3.11 or 3.12 (see scripts/setup.ps1). Python 3.13 lacks wheels for torch<2.5 / numpy<2.
 numpy>=1.26,<2.0
 pandas>=2.1
 scikit-learn>=1.4

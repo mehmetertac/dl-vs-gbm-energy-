@@ -84,6 +84,8 @@ All models are scored through [`src/evaluation/`](src/evaluation/) — ported fr
 
 Run the LightGBM baseline: `py scripts/run_lgbm_baseline.py -v` → [`results/metrics.csv`](results/metrics.csv).
 
+Run DeepAR (GluonTS, Student-t, calendar covariates, expanding train): `py scripts/run_deepar.py -v` → appends to [`results/metrics.csv`](results/metrics.csv). Weather covariates are not available in the Week 1 load parquet; calendar features match the GBM exogenous set.
+
 **Operational:** deployment complexity (dependencies, GPU need, serialization) — qualitative column in results tables below.
 
 ---
@@ -122,17 +124,33 @@ Per-fold metrics: [`results/metrics.csv`](results/metrics.csv) (`fold=0` row = m
 
 ## Setup
 
-**Requirements:** Python ≥ 3.11.
+**Requirements:** Python **3.11** (recommended) or **3.12**. Python 3.13 is **not supported** — `torch<2.5` and `numpy<2.0` have no compatible wheels, so `pip install` fails with compiler or version errors.
 
 ```powershell
 cd dl-vs-gbm-energy
-python -m venv .venv
+
+# One-time: install Python 3.11 if needed
+winget install Python.Python.3.11
+
+# Create .venv with 3.11 and install all deps
+.\scripts\setup.ps1
 .venv\Scripts\Activate.ps1
+pre-commit install
+```
+
+Manual equivalent:
+
+```powershell
+py -3.11 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
 pre-commit install
 ```
 
-**Dependency note:** `darts`, `gluonts`, and `pytorch-forecasting` can conflict on PyTorch / Lightning versions. [`requirements.txt`](requirements.txt) pins a compatible stack. If `pip install` fails, install core deps first (`numpy`, `pandas`, `lightgbm`) and add DL libraries one at a time, or split into optional extras.
+Verify the interpreter before installing DL libs: `py scripts/check_python_version.py` (exit 0 = OK).
+
+**Dependency note:** `darts`, `gluonts`, and `pytorch-forecasting` can conflict on PyTorch / Lightning versions. [`requirements.txt`](requirements.txt) pins a compatible stack tested on Python 3.11. If `pip install` fails, run `.\scripts\setup.ps1` to ensure the venv is not on 3.13.
 
 ---
 
@@ -141,7 +159,8 @@ pre-commit install
 1. **Verify data + splits:** open [`notebooks/01_setup_and_splits.ipynb`](notebooks/01_setup_and_splits.ipynb).
 2. **Run tests:** `pytest -q` (also enforced by pre-commit).
 3. **Run LightGBM baseline:** `py scripts/run_lgbm_baseline.py -v` → `results/metrics.csv`.
-4. **Run DL comparison** (next milestone): DeepAR / N-HiTS wrappers scored through the same `src/evaluation/` harness.
+4. **Run DeepAR:** `py scripts/run_deepar.py -v` → appends DeepAR rows to `results/metrics.csv`.
+5. **Run N-HiTS** (next milestone): scored through the same `src/evaluation/` harness.
 
 ---
 
@@ -161,13 +180,16 @@ dl-vs-gbm-energy/
 │   ├── data.py            # Canonical series + pinned backtest config
 │   ├── evaluation/        # Shared metrics harness (pinball, CRPS, CV, CSV)
 │   ├── features/          # Load feature matrix (calendar, lags, hour_season)
-│   └── models/            # LightGBM-quantile wrapper (+ DeepAR, N-HiTS TBD)
+│   └── models/            # LightGBM-quantile + DeepAR (GluonTS) wrappers
 ├── notebooks/
 │   └── 01_setup_and_splits.ipynb
 ├── results/               # metrics.csv (baseline + future model runs)
 ├── scripts/
 │   ├── check_file_size.py
-│   └── run_lgbm_baseline.py
+│   ├── check_python_version.py
+│   ├── setup.ps1              # Python 3.11 venv + pip install
+│   ├── run_lgbm_baseline.py
+│   └── run_deepar.py
 └── tests/
     ├── unit/
     └── integration/

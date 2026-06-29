@@ -65,3 +65,22 @@ def test_save_metrics_table_writes_mean_row(tmp_path) -> None:
     saved = pd.read_csv(out)
     assert len(saved) == 2
     assert saved.loc[saved["fold"] == 0, "mae"].iloc[0] == pytest.approx(1000.0)
+
+
+def test_append_metrics_table_keeps_other_models(tmp_path) -> None:
+    from evaluation.metrics import append_metrics_table
+
+    out = tmp_path / "metrics.csv"
+    save_metrics_table(
+        pd.DataFrame([{"fold": 1, "mae": 100.0}]),
+        out,
+        model="lightgbm-quantile",
+    )
+    append_metrics_table(
+        pd.DataFrame([{"fold": 1, "mae": 200.0}]),
+        out,
+        model="deepar",
+    )
+    saved = pd.read_csv(out)
+    models = set(saved["model"].dropna().unique())
+    assert models == {"lightgbm-quantile", "deepar"}

@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from config import (
+    DEEPAR_MIN_TRAIN_H,
     HORIZON_H,
     METRICS_CSV,
     N_SPLITS,
@@ -22,6 +23,7 @@ from config import (
     WINDOW_SIZE_H,
 )
 from evaluation.metrics import (
+    append_metrics_table,
     evaluate_quantile_forecast,
     log_fold_metrics,
     save_metrics_table,
@@ -125,6 +127,41 @@ def split_modeling_frame_week1(
     ):
         train = work.iloc[fold.train_start : fold.train_end]
         test = work.iloc[fold.test_start : fold.test_end]
+        if train.empty or test.empty:
+            continue
+        yield train, test, fold
+
+
+def split_series_frame_week1(
+    df: pd.DataFrame,
+    *,
+    h: int = HORIZON_H,
+    n_splits: int = N_SPLITS,
+    step: int = STEP_H,
+    window_size: int = WINDOW_SIZE_H,
+    time_col: str = VALID_TIME_COL,
+    expanding_train: bool = True,
+    min_train_h: int = DEEPAR_MIN_TRAIN_H,
+) -> Iterator[tuple[pd.DataFrame, pd.DataFrame, SeriesFold]]:
+    """Yield ``(train_df, test_df, fold)`` for series models (optional expanding train).
+
+    When ``expanding_train`` is True, each fold trains on all history before the test
+    cut (principled DL deviation documented in README). Test windows match Week 1 geometry.
+    """
+    work = df.sort_values(time_col).reset_index(drop=True)
+    for fold in week1_rolling_origin_folds(
+        len(work), h=h, n_splits=n_splits, step=step, window_size=window_size
+    ):
+        test = work.iloc[fold.test_start : fold.test_end]
+        if expanding_train:
+            train_end = fold.test_start
+            train_start = 0
+            if train_end - train_start < min_train_h:
+                continue
+        else:
+            train_start = fold.train_start
+            train_end = fold.train_end
+        train = work.iloc[train_start:train_end]
         if train.empty or test.empty:
             continue
         yield train, test, fold
@@ -250,4 +287,71 @@ def evaluate_quantile_origin_cv(
         out = result.fold_metrics.copy()
         out.insert(0, "model", model)
         save_metrics_table(out, metrics_path, model=model)
+    return result
+
+
+def evaluate_series_quantile_origin_cv(
+    df: pd.DataFrame,
+    covariate_cols: Sequence[str],
+    predict_fold: PredictFold,
+    *,
+    target_col: str = TARGET_COL,
+    time_col: str = VALID_TIME_COL,
+    quantiles: Sequence[float] = QUANTILES,
+    h: int = HORIZON_H,
+    n_splits: int = N_SPLITS,
+    step: int = STEP_H,
+    window_size: int = WINDOW_SIZE_H,
+    expanding_train: bool = True,
+    min_train_h: int = DEEPAR_MIN_TRAIN_H,
+    metrics_path: Path | str | None = METRICS_CSV,
+    model: str = "deepar",
+    timed: bool = True,
+    append: bool = True,
+) -> RollingOriginCVResult:
+    """Rolling-origin quantile CV for series models with expanding train windows."""
+    cols = list(covariate_cols)
+    fold_rows: list[dict[str, float | int | str]] = []
+
+    for train_df, test_df, fold in split_series_frame_week1(
+        df,
+        h=h,
+        n_splits=n_splits,
+        step=step,
+        window_size=window_size,
+        time_col=time_col,
+        expanding_train=expanding_train,
+        min_train_h=min_train_h,
+    ):
+        tr = train_df.dropna(subset=[*cols, target_col])
+        te = test_df.dropna(subset=[*cols, target_col])
+        if tr.empty or te.empty:
+            continue
+        t0 = time.perf_counter()
+        preds = predict_fold(tr, te)
+        elapsed = time.perf_counter() - t0
+        metrics = evaluate_quantile_forecast(te[target_col], preds, quantiles=quantiles)
+        if timed:
+            metrics["train_time_sec"] = elapsed
+        row: dict[str, float | int | str] = {
+            "fold": fold.fold,
+            "n_train": len(tr),
+            "n_test": fold.n_test,
+        }
+        row.update({k: float(v) for k, v in metrics.items()})
+        fold_rows.append(row)
+        log_fold_metrics(fold.fold, metrics, log=logger)
+
+    if not fold_rows:
+        msg = "no fold metrics produced — check series length and min_train_h"
+        raise ValueError(msg)
+
+    result = RollingOriginCVResult(fold_metrics=pd.DataFrame(fold_rows))
+    if metrics_path is not None:
+        out = result.fold_metrics.copy()
+        out.insert(0, "model", model)
+        if append:
+            append_metrics_table(out, metrics_path, model=model)
+        else:
+            save_metrics_table(out, metrics_path, model=model)
     return result
