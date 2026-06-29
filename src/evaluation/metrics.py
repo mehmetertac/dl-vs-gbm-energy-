@@ -99,7 +99,8 @@ def crps_from_quantiles(
     )
     if len(qs) == 1:
         return float(2.0 * pinballs[0])
-    integral = float(np.trapz(pinballs, qs))
+    _integrate = getattr(np, "trapezoid", np.trapz)
+    integral = float(_integrate(pinballs, qs))
     return 2.0 * integral
 
 
