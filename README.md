@@ -86,6 +86,10 @@ Run the LightGBM baseline: `py scripts/run_lgbm_baseline.py -v` → [`results/me
 
 Run DeepAR (GluonTS, Student-t, calendar covariates, expanding train): `py scripts/run_deepar.py -v` → appends to [`results/metrics.csv`](results/metrics.csv). Weather covariates are not available in the Week 1 load parquet; calendar features match the GBM exogenous set.
 
+Run N-HiTS (Darts, QuantileRegression P10/P50/P90, expanding train): `py scripts/run_nhits.py -v` → appends to [`results/metrics.csv`](results/metrics.csv).
+
+Run N-BEATS point reference (Darts, MSELoss — degenerate P10/P50/P90): `py scripts/run_nbeats.py -v` → appends to [`results/metrics.csv`](results/metrics.csv). N-BEATS is intentionally **not** probabilistic; it shows the gap in pinball tails and PI coverage vs N-HiTS and DeepAR.
+
 **Operational:** deployment complexity (dependencies, GPU need, serialization) — qualitative column in results tables below.
 
 ---
@@ -101,8 +105,9 @@ Per-fold metrics: [`results/metrics.csv`](results/metrics.csv) (`fold=0` row = m
 | LightGBM-quantile | **969** | **1,250** | **1.88** | ~18 s (CPU) | Low (CPU, single binary) |
 | DeepAR | — | — | — | — | Medium (PyTorch + GluonTS) |
 | N-HiTS | — | — | — | — | Medium (PyTorch + Darts) |
+| N-BEATS (point) | — | — | — | — | Medium (PyTorch + Darts; reference only) |
 
-*LightGBM baseline: Week 3 setup (100 trees, target-encoded `hour_season`, P10/P50/P90). Mean across 8 rolling-origin folds.*
+*LightGBM baseline: Week 3 setup (100 trees, target-encoded `hour_season`, P10/P50/P90). Mean across 8 rolling-origin folds. Run `py scripts/run_nhits.py` and `py scripts/run_nbeats.py` to populate DL rows.*
 
 ### Probabilistic forecast comparison
 
@@ -111,8 +116,13 @@ Per-fold metrics: [`results/metrics.csv`](results/metrics.csv) (`fold=0` row = m
 | LightGBM-quantile | **484** | **563** | **70.3%** | ~2.3 s mean |
 | DeepAR | — | — | — | — |
 | N-HiTS | — | — | — | — |
+| N-BEATS (point) | — | — | ~0% (degenerate) | — |
 
-*PI coverage uses P10–P90 interval (nominal 80%). LightGBM is slightly under-calibrated on this run — DL comparison will use the same harness.*
+*PI coverage uses P10–P90 interval (nominal 80%). LightGBM is slightly under-calibrated on this run — DL comparison uses the same harness. N-BEATS emits P10=P50=P90 by design (point-only reference).*
+
+### Probabilistic vs point DL
+
+N-HiTS and DeepAR produce genuine uncertainty (quantile or sample-based intervals). The vanilla N-BEATS baseline uses MSELoss and collapses all quantile keys to the same point forecast — expect reasonable MAE on P50 but poor pinball at P10/P90 and near-zero PI coverage. That contrast is the intended “probabilistic gap” demonstration.
 
 ### When DL might win (hypotheses to test)
 
@@ -160,7 +170,8 @@ Verify the interpreter before installing DL libs: `py scripts/check_python_versi
 2. **Run tests:** `pytest -q` (also enforced by pre-commit).
 3. **Run LightGBM baseline:** `py scripts/run_lgbm_baseline.py -v` → `results/metrics.csv`.
 4. **Run DeepAR:** `py scripts/run_deepar.py -v` → appends DeepAR rows to `results/metrics.csv`.
-5. **Run N-HiTS** (next milestone): scored through the same `src/evaluation/` harness.
+5. **Run N-HiTS:** `py scripts/run_nhits.py -v` → appends N-HiTS rows to `results/metrics.csv`.
+6. **Run N-BEATS (optional point reference):** `py scripts/run_nbeats.py -v` → appends `nbeats-point` rows.
 
 ---
 
@@ -180,7 +191,7 @@ dl-vs-gbm-energy/
 │   ├── data.py            # Canonical series + pinned backtest config
 │   ├── evaluation/        # Shared metrics harness (pinball, CRPS, CV, CSV)
 │   ├── features/          # Load feature matrix (calendar, lags, hour_season)
-│   └── models/            # LightGBM-quantile + DeepAR (GluonTS) wrappers
+│   └── models/            # LightGBM-quantile, DeepAR, N-HiTS, N-BEATS wrappers
 ├── notebooks/
 │   └── 01_setup_and_splits.ipynb
 ├── results/               # metrics.csv (baseline + future model runs)
@@ -189,7 +200,9 @@ dl-vs-gbm-energy/
 │   ├── check_python_version.py
 │   ├── setup.ps1              # Python 3.11 venv + pip install
 │   ├── run_lgbm_baseline.py
-│   └── run_deepar.py
+│   ├── run_deepar.py
+│   ├── run_nhits.py
+│   └── run_nbeats.py
 └── tests/
     ├── unit/
     └── integration/

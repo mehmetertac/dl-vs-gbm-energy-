@@ -71,8 +71,12 @@ Keep reading here when extending the project:
 | [src/features/](src/features/) | Load feature matrix for tabular quantile models |
 | [src/models/quantile_gbm.py](src/models/quantile_gbm.py) | Week 3 LightGBM-quantile wrapper |
 | [src/models/deepar.py](src/models/deepar.py) | GluonTS DeepAR wrapper (Student-t, sample quantiles) |
+| [src/models/nhits.py](src/models/nhits.py) | Darts N-HiTS wrapper (QuantileRegression, P10/P50/P90) |
+| [src/models/nbeats.py](src/models/nbeats.py) | Darts N-BEATS point reference (MSELoss, degenerate quantiles) |
 | [scripts/run_lgbm_baseline.py](scripts/run_lgbm_baseline.py) | Run reference baseline → `results/metrics.csv` |
 | [scripts/run_deepar.py](scripts/run_deepar.py) | Run DeepAR CV → append `results/metrics.csv` |
+| [scripts/run_nhits.py](scripts/run_nhits.py) | Run N-HiTS CV → append `results/metrics.csv` |
+| [scripts/run_nbeats.py](scripts/run_nbeats.py) | Run N-BEATS point reference → append `results/metrics.csv` |
 | [notebooks/01_setup_and_splits.ipynb](notebooks/01_setup_and_splits.ipynb) | Interactive split verification |
 | [requirements.txt](requirements.txt) | Runtime dependencies |
 | [requirements-dev.txt](requirements-dev.txt) | Dev / test / hook dependencies |
