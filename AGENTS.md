@@ -67,7 +67,9 @@ Keep reading here when extending the project:
 | [README.md](README.md) | Project thesis, methodology, setup, results stubs |
 | [src/utils.py](src/utils.py) | Load I/O, metrics (`score`, `pinball`, `coverage`), `rolling_origin_eval` |
 | [src/data.py](src/data.py) | Canonical series loader + pinned Week 1 backtest config |
-| [src/evaluation/](src/evaluation/) | Shared metrics harness: pinball, CRPS, PI coverage, Week 1 CV, CSV export |
+| [src/evaluation/](src/evaluation/) | Shared metrics harness: pinball, CRPS, PI coverage, Week 1 CV, CSV export, comparison table, plots |
+| [src/evaluation/comparison.py](src/evaluation/comparison.py) | Master model comparison table from `metrics.csv` |
+| [src/evaluation/plots.py](src/evaluation/plots.py) | Multi-model forecast-with-bands figures |
 | [src/features/](src/features/) | Load feature matrix for tabular quantile models |
 | [src/models/quantile_gbm.py](src/models/quantile_gbm.py) | Week 3 LightGBM-quantile wrapper |
 | [src/models/deepar.py](src/models/deepar.py) | GluonTS DeepAR wrapper (Student-t, sample quantiles) |
@@ -77,6 +79,11 @@ Keep reading here when extending the project:
 | [scripts/run_deepar.py](scripts/run_deepar.py) | Run DeepAR CV → append `results/metrics.csv` |
 | [scripts/run_nhits.py](scripts/run_nhits.py) | Run N-HiTS CV → append `results/metrics.csv` |
 | [scripts/run_nbeats.py](scripts/run_nbeats.py) | Run N-BEATS point reference → append `results/metrics.csv` |
+| [src/evaluation/tradeoff.py](src/evaluation/tradeoff.py) | Dispatch/market € proxies from comparison table |
+| [docs/dispatch_narrative.md](docs/dispatch_narrative.md) | What metrics mean for traders / dispatchers |
+| [WEEK_04_REFLECTION.md](WEEK_04_REFLECTION.md) | Week 4 build summary and open questions |
+| [scripts/build_comparison.py](scripts/build_comparison.py) | Build `comparison_table.*` and forecast-band PNGs |
+| [scripts/print_tradeoff.py](scripts/print_tradeoff.py) | Print markdown trade-off bullets from comparison CSV |
 | [notebooks/01_setup_and_splits.ipynb](notebooks/01_setup_and_splits.ipynb) | Interactive split verification |
 | [requirements.txt](requirements.txt) | Runtime dependencies |
 | [requirements-dev.txt](requirements-dev.txt) | Dev / test / hook dependencies |

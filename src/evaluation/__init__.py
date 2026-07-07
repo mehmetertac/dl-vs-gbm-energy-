@@ -1,5 +1,16 @@
 """Evaluation harness: metrics, rolling-origin CV, and CSV export."""
 
+from evaluation.comparison import (
+    COMPARISON_TABLE_CSV,
+    COMPARISON_TABLE_MD,
+    FIGURES_DIR,
+    OOF_PREDICTIONS_PARQUET,
+    build_master_comparison_table,
+    default_plot_folds,
+    load_fold_metrics,
+    save_comparison_table,
+    select_hard_fold,
+)
 from evaluation.cv import (
     RollingOriginCVResult,
     SeriesFold,
@@ -25,27 +36,75 @@ from evaluation.metrics import (
     rmse,
     save_metrics_table,
 )
+from evaluation.model_registry import (
+    MODEL_REGISTRY,
+    deploy_complexity,
+    display_name,
+    expected_models,
+)
+from evaluation.oof import (
+    OOF_COLUMNS,
+    collect_quantile_oof_for_folds,
+    load_oof_predictions,
+    merge_oof_by_model,
+    save_oof_predictions,
+)
 from evaluation.pinball import pinball_loss
+from evaluation.plots import plot_multi_model_forecast_bands, save_forecast_band_figures
+from evaluation.tradeoff import (
+    breakeven_mae_delta_mw,
+    build_tradeoff_summary,
+    daily_eur_benefit,
+    format_tradeoff_markdown,
+    implied_mean_load_mw,
+    load_comparison_table,
+)
 
 __all__ = [
+    "COMPARISON_TABLE_CSV",
+    "COMPARISON_TABLE_MD",
+    "FIGURES_DIR",
     "METRICS_TABLE_COLUMNS",
+    "MODEL_REGISTRY",
+    "OOF_COLUMNS",
+    "OOF_PREDICTIONS_PARQUET",
     "PI_COVERAGE_TARGET",
     "RollingOriginCVResult",
     "SeriesFold",
     "append_metrics_table",
+    "breakeven_mae_delta_mw",
+    "build_master_comparison_table",
+    "build_tradeoff_summary",
+    "collect_quantile_oof_for_folds",
     "crps_from_quantiles",
+    "daily_eur_benefit",
+    "default_plot_folds",
+    "deploy_complexity",
+    "display_name",
     "evaluate_quantile_forecast",
     "evaluate_quantile_origin_cv",
     "evaluate_series_quantile_origin_cv",
+    "expected_models",
     "format_metrics_table",
+    "format_tradeoff_markdown",
+    "implied_mean_load_mw",
+    "load_comparison_table",
+    "load_fold_metrics",
+    "load_oof_predictions",
     "log_fold_metrics",
     "mae",
     "mape",
+    "merge_oof_by_model",
     "pinball_loss",
     "pi_coverage",
+    "plot_multi_model_forecast_bands",
     "rmse",
     "run_week1_rolling_origin_cv",
+    "save_comparison_table",
+    "save_forecast_band_figures",
     "save_metrics_table",
+    "save_oof_predictions",
+    "select_hard_fold",
     "split_modeling_frame_week1",
     "split_series_frame_week1",
     "week1_rolling_origin_folds",

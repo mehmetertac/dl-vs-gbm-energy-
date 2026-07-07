@@ -98,7 +98,27 @@ Run N-BEATS point reference (Darts, MSELoss — degenerate P10/P50/P90): `py scr
 
 Per-fold metrics: [`results/metrics.csv`](results/metrics.csv) (`fold=0` row = mean across 8 folds).
 
-### Point forecast comparison
+**Master comparison table** (generated): [`results/comparison_table.csv`](results/comparison_table.csv) and [`results/comparison_table.md`](results/comparison_table.md) — one row per model with MAE, RMSE, MAPE, pinball (P10/P50/P90), PI coverage, CRPS, train time, and deploy complexity.
+
+**Forecast-band plots** (optional): `results/figures/forecast_fold_{1,4,8}.png` — all models overlaid on representative CV days.
+
+**Dispatch / market narrative:** [`docs/dispatch_narrative.md`](docs/dispatch_narrative.md) — quantified trade-off (MAE → € proxy, PI coverage, breakeven vs DL ops complexity). Regenerate bullets: `py scripts/print_tradeoff.py`.
+
+**Week 4 reflection:** [`WEEK_04_REFLECTION.md`](WEEK_04_REFLECTION.md).
+
+```powershell
+# After all run_*.py scripts have populated metrics.csv:
+py scripts/build_comparison.py --skip-plots          # table only (fast)
+py scripts/build_comparison.py --export-oof --folds 1,4,8 -v   # table + OOF + PNGs (slow)
+```
+
+### Master comparison (excerpt)
+
+See [`results/comparison_table.md`](results/comparison_table.md) for the full table. Columns: `mae`, `rmse`, `mape`, `pinball_q10`, `pinball_q50`, `pinball_q90`, `pi_coverage`, `crps`, `train_time_sec_total`, `train_time_sec_mean`, `deploy_complexity`.
+
+Until all four model scripts have run, missing models appear with blank metrics and a warning in the build log.
+
+### Point forecast comparison (legacy summary)
 
 | Model | MAE (MW) | RMSE (MW) | MAPE (%) | Train time (8 folds) | Deployment complexity |
 |-------|----------|-----------|----------|----------------------|----------------------|
@@ -107,7 +127,7 @@ Per-fold metrics: [`results/metrics.csv`](results/metrics.csv) (`fold=0` row = m
 | N-HiTS | — | — | — | — | Medium (PyTorch + Darts) |
 | N-BEATS (point) | — | — | — | — | Medium (PyTorch + Darts; reference only) |
 
-*LightGBM baseline: Week 3 setup (100 trees, target-encoded `hour_season`, P10/P50/P90). Mean across 8 rolling-origin folds. Run `py scripts/run_nhits.py` and `py scripts/run_nbeats.py` to populate DL rows.*
+*Populate via `py scripts/build_comparison.py` after scoring all models.*
 
 ### Probabilistic forecast comparison
 
@@ -172,6 +192,8 @@ Verify the interpreter before installing DL libs: `py scripts/check_python_versi
 4. **Run DeepAR:** `py scripts/run_deepar.py -v` → appends DeepAR rows to `results/metrics.csv`.
 5. **Run N-HiTS:** `py scripts/run_nhits.py -v` → appends N-HiTS rows to `results/metrics.csv`.
 6. **Run N-BEATS (optional point reference):** `py scripts/run_nbeats.py -v` → appends `nbeats-point` rows.
+7. **Build comparison table + plots:** `py scripts/build_comparison.py` (add `--export-oof` for forecast-band PNGs).
+8. **Dispatch narrative / trade-off bullets:** read [`docs/dispatch_narrative.md`](docs/dispatch_narrative.md); refresh with `py scripts/print_tradeoff.py`.
 
 ---
 
@@ -194,7 +216,7 @@ dl-vs-gbm-energy/
 │   └── models/            # LightGBM-quantile, DeepAR, N-HiTS, N-BEATS wrappers
 ├── notebooks/
 │   └── 01_setup_and_splits.ipynb
-├── results/               # metrics.csv (baseline + future model runs)
+├── results/               # metrics.csv, comparison_table.*, figures/
 ├── scripts/
 │   ├── check_file_size.py
 │   ├── check_python_version.py
@@ -202,7 +224,9 @@ dl-vs-gbm-energy/
 │   ├── run_lgbm_baseline.py
 │   ├── run_deepar.py
 │   ├── run_nhits.py
-│   └── run_nbeats.py
+│   ├── run_nbeats.py
+│   ├── build_comparison.py
+│   └── print_tradeoff.py
 └── tests/
     ├── unit/
     └── integration/

@@ -308,10 +308,12 @@ def evaluate_series_quantile_origin_cv(
     model: str = "deepar",
     timed: bool = True,
     append: bool = True,
+    collect_oof: bool = False,
 ) -> RollingOriginCVResult:
     """Rolling-origin quantile CV for series models with expanding train windows."""
     cols = list(covariate_cols)
     fold_rows: list[dict[str, float | int | str]] = []
+    oof_parts: list[pd.DataFrame] = []
 
     for train_df, test_df, fold in split_series_frame_week1(
         df,
@@ -341,12 +343,22 @@ def evaluate_series_quantile_origin_cv(
         row.update({k: float(v) for k, v in metrics.items()})
         fold_rows.append(row)
         log_fold_metrics(fold.fold, metrics, log=logger)
+        if collect_oof:
+            out = te[[time_col, target_col]].copy()
+            for q, arr in preds.items():
+                out[f"pred_q{int(q * 100):02d}"] = np.asarray(arr, dtype=float)
+            out["fold"] = fold.fold
+            oof_parts.append(out)
 
     if not fold_rows:
         msg = "no fold metrics produced — check series length and min_train_h"
         raise ValueError(msg)
 
-    result = RollingOriginCVResult(fold_metrics=pd.DataFrame(fold_rows))
+    oof = pd.concat(oof_parts, ignore_index=True) if oof_parts else None
+    result = RollingOriginCVResult(
+        fold_metrics=pd.DataFrame(fold_rows),
+        oof_predictions=oof,
+    )
     if metrics_path is not None:
         out = result.fold_metrics.copy()
         out.insert(0, "model", model)
