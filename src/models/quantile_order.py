@@ -30,3 +30,16 @@ def enforce_quantile_order(
     stacked = np.column_stack(arrays)
     ordered = np.sort(stacked, axis=1)
     return {q: ordered[:, j] for j, q in enumerate(q_list)}
+
+
+def quantile_crossing_fraction(
+    predictions: dict[float, np.ndarray],
+    quantiles: Sequence[float] = QUANTILES,
+) -> float:
+    """Fraction of timesteps where raw quantiles are not monotonic (before sorting)."""
+    q_list = sorted(quantiles)
+    arrays = [np.asarray(predictions[q], dtype=float) for q in q_list]
+    stacked = np.column_stack(arrays)
+    sorted_stack = np.sort(stacked, axis=1)
+    crossed = ~np.isclose(stacked, sorted_stack, rtol=0.0, atol=0.0).all(axis=1)
+    return float(np.mean(crossed))

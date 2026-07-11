@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from config import METRICS_CSV, N_SPLITS  # noqa: E402
 from evaluation import evaluate_quantile_origin_cv  # noqa: E402
+from evaluation.oof import merge_cv_oof_into_parquet  # noqa: E402
 from features import build_load_modeling_table  # noqa: E402
 from models import make_quantile_predict_fold  # noqa: E402
 
@@ -34,6 +35,11 @@ def main(argv: list[str] | None = None) -> int:
         "--no-monotonic",
         action="store_true",
         help="Disable P10<=P50<=P90 post-processing",
+    )
+    parser.add_argument(
+        "--collect-oof",
+        action="store_true",
+        help="Save OOF predictions during CV (no extra training)",
     )
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
@@ -58,7 +64,10 @@ def main(argv: list[str] | None = None) -> int:
         n_splits=args.n_splits,
         metrics_path=args.metrics_path,
         model="lightgbm-quantile",
+        collect_oof=args.collect_oof,
     )
+    if args.collect_oof and result.oof_predictions is not None and not result.oof_predictions.empty:
+        merge_cv_oof_into_parquet(result.oof_predictions, model_key="lightgbm-quantile")
     print(f"Wrote {args.metrics_path} ({len(result.fold_metrics)} folds)")
     return 0
 

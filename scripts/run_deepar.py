@@ -18,8 +18,15 @@ if check_python_version() != 0:
 
 from config import METRICS_CSV, N_SPLITS  # noqa: E402
 from evaluation import evaluate_series_quantile_origin_cv  # noqa: E402
+from evaluation.comparison import OOF_PREDICTIONS_PARQUET  # noqa: E402
+from evaluation.oof import merge_cv_oof_into_parquet  # noqa: E402
 from features import build_load_series_frame, covariate_feature_columns  # noqa: E402
-from models.deepar import DeepARConfig, deepar_tuning_note, make_deepar_predict_fold  # noqa: E402
+from models.deepar import (  # noqa: E402
+    DeepARConfig,
+    deepar_tuning_note,
+    load_deepar_config,
+    make_deepar_predict_fold,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,6 +39,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--context-length", type=int, default=336)
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--num-samples", type=int, default=200)
+    parser.add_argument(
+        "--config-path",
+        type=str,
+        default=None,
+        help="Tuned hyperparameters JSON (overrides CLI defaults when present)",
+    )
+    parser.add_argument(
+        "--collect-oof",
+        action="store_true",
+        help="Save OOF predictions during CV (no extra training)",
+    )
     parser.add_argument(
         "--sliding-train",
         action="store_true",
@@ -48,11 +66,15 @@ def main(argv: list[str] | None = None) -> int:
 
     covariate_cols = covariate_feature_columns()
     series_df = build_load_series_frame()
-    config = DeepARConfig(
-        context_length=args.context_length,
-        epochs=args.epochs,
-        num_samples=args.num_samples,
-    )
+    if args.config_path and Path(args.config_path).exists():
+        config = load_deepar_config(args.config_path)
+        log.info("Using tuned config from %s", args.config_path)
+    else:
+        config = DeepARConfig(
+            context_length=args.context_length,
+            epochs=args.epochs,
+            num_samples=args.num_samples,
+        )
     predict_fold = make_deepar_predict_fold(covariate_cols, config=config)
 
     log.info("DeepAR covariates: %s", covariate_cols)
@@ -67,7 +89,11 @@ def main(argv: list[str] | None = None) -> int:
         model="deepar",
         expanding_train=not args.sliding_train,
         append=True,
+        collect_oof=args.collect_oof,
     )
+    if args.collect_oof and result.oof_predictions is not None and not result.oof_predictions.empty:
+        merge_cv_oof_into_parquet(result.oof_predictions, model_key="deepar")
+        log.info("Appended DeepAR OOF to %s", OOF_PREDICTIONS_PARQUET)
     mean_row = result.fold_metrics.select_dtypes(include="number").mean(numeric_only=True)
     print(f"Wrote {args.metrics_path} ({len(result.fold_metrics)} DeepAR folds)")
     print(

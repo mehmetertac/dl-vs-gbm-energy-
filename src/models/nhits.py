@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -18,6 +20,7 @@ from config import (
     TARGET_COL,
     VALID_TIME_COL,
 )
+from evaluation.tuning import load_best_params
 from features.load_features import calendar_feature_columns
 from models.darts_common import (
     frame_to_past_covariates,
@@ -45,6 +48,20 @@ class NHiTSConfig:
     n_epochs: int = NHITS_EPOCHS
     batch_size: int = 32
     random_seed: int = RANDOM_SEED
+
+
+def nhits_config_from_params(params: dict[str, Any] | None) -> NHiTSConfig:
+    """Build :class:`NHiTSConfig` from tuning ``best_params`` (unknown keys ignored)."""
+    if not params:
+        return NHiTSConfig()
+    allowed = {f.name for f in fields(NHiTSConfig)}
+    filtered = {k: v for k, v in params.items() if k in allowed}
+    return NHiTSConfig(**filtered)
+
+
+def load_nhits_config(path: Path | str | None) -> NHiTSConfig:
+    """Load tuned N-HiTS config from JSON; fall back to defaults."""
+    return nhits_config_from_params(load_best_params(path))
 
 
 def _build_nhits_model(cfg: NHiTSConfig):

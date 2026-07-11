@@ -18,6 +18,8 @@ if check_python_version() != 0:
 
 from config import METRICS_CSV, N_SPLITS, NBEATS_EPOCHS  # noqa: E402
 from evaluation import evaluate_series_quantile_origin_cv  # noqa: E402
+from evaluation.comparison import OOF_PREDICTIONS_PARQUET  # noqa: E402
+from evaluation.oof import merge_cv_oof_into_parquet  # noqa: E402
 from features import build_load_series_frame, covariate_feature_columns  # noqa: E402
 from models.nbeats import NBEATSConfig, make_nbeats_predict_fold, nbeats_tuning_note  # noqa: E402
 
@@ -30,6 +32,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--n-splits", type=int, default=N_SPLITS)
     parser.add_argument("--metrics-path", type=str, default=str(METRICS_CSV))
     parser.add_argument("--epochs", type=int, default=NBEATS_EPOCHS)
+    parser.add_argument(
+        "--collect-oof",
+        action="store_true",
+        help="Save OOF predictions during CV (no extra training)",
+    )
     parser.add_argument(
         "--sliding-train",
         action="store_true",
@@ -61,7 +68,12 @@ def main(argv: list[str] | None = None) -> int:
         model="nbeats-point",
         expanding_train=not args.sliding_train,
         append=True,
+        collect_oof=args.collect_oof,
     )
+    if args.collect_oof and result.oof_predictions is not None and not result.oof_predictions.empty:
+        merge_cv_oof_into_parquet(result.oof_predictions, model_key="nbeats-point")
+        log.info("Appended N-BEATS OOF to %s", OOF_PREDICTIONS_PARQUET)
+
     mean_row = result.fold_metrics.select_dtypes(include="number").mean(numeric_only=True)
     print(f"Wrote {args.metrics_path} ({len(result.fold_metrics)} N-BEATS folds)")
     print(

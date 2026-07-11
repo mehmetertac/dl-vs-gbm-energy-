@@ -107,10 +107,21 @@ Per-fold metrics: [`results/metrics.csv`](results/metrics.csv) (`fold=0` row = m
 **Week 4 reflection:** [`WEEK_04_REFLECTION.md`](WEEK_04_REFLECTION.md).
 
 ```powershell
-# After all run_*.py scripts have populated metrics.csv:
+# Fast path (recommended): tune DL → 8-fold CV with inline OOF → table + calibration + plots
+# Skips slow build_comparison --export-oof retrain pass (~1–2 h saved)
+py scripts/run_fast_path.py -v
+
+# Options:
+py scripts/run_fast_path.py --skip-tuning -v      # reuse results/tuning/*_best.json
+py scripts/run_fast_path.py --skip-nbeats -v      # omit point reference
+py scripts/run_fast_path.py --skip-plots -v       # table + calibration only
+
+# Manual / slow path:
 py scripts/build_comparison.py --skip-plots          # table only (fast)
-py scripts/build_comparison.py --export-oof --folds 1,4,8 -v   # table + OOF + PNGs (slow)
+py scripts/build_comparison.py --export-oof --folds 1,4,8 -v   # retrains for OOF (slow)
 ```
+
+**Calibration artifacts:** `results/calibration_table.csv` and `results/figures/reliability_diagram.png` (empirical vs nominal coverage per quantile, all models). Tuning honesty record: `results/tuning/budget_manifest.json` (15 min/model CRPS search; GBM untuned).
 
 ### Master comparison (excerpt)
 
@@ -192,7 +203,7 @@ Verify the interpreter before installing DL libs: `py scripts/check_python_versi
 4. **Run DeepAR:** `py scripts/run_deepar.py -v` → appends DeepAR rows to `results/metrics.csv`.
 5. **Run N-HiTS:** `py scripts/run_nhits.py -v` → appends N-HiTS rows to `results/metrics.csv`.
 6. **Run N-BEATS (optional point reference):** `py scripts/run_nbeats.py -v` → appends `nbeats-point` rows.
-7. **Build comparison table + plots:** `py scripts/build_comparison.py` (add `--export-oof` for forecast-band PNGs).
+7. **Fast path (tune + score + figures):** `py scripts/run_fast_path.py -v` — or run steps 3–7 manually.
 8. **Dispatch narrative / trade-off bullets:** read [`docs/dispatch_narrative.md`](docs/dispatch_narrative.md); refresh with `py scripts/print_tradeoff.py`.
 
 ---

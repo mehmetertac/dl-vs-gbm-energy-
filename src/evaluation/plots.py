@@ -6,11 +6,14 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 
 from config import VALID_TIME_COL
 from evaluation.comparison import FIGURES_DIR
 from evaluation.model_registry import display_name
+
+RELIABILITY_FIGURE = FIGURES_DIR / "reliability_diagram.png"
 
 DEFAULT_PLOT_MODELS: tuple[str, ...] = (
     "lightgbm-quantile",
@@ -124,3 +127,74 @@ def save_forecast_band_figures(
         plt.close()
         paths.append(out_path)
     return paths
+
+
+def plot_reliability_diagram(
+    calibration_df: pd.DataFrame,
+    *,
+    out_path: Path | str | None = None,
+    dpi: int = 150,
+):
+    """Plot empirical vs nominal quantile coverage, one panel per model.
+
+    Args:
+        calibration_df: Output of :func:`calibration_table_from_oof`.
+        out_path: Optional PNG path.
+        dpi: Figure DPI when saving.
+
+    Returns:
+        ``(figure, axes_array)``
+    """
+    models = calibration_df["model"].tolist()
+    n = len(models)
+    ncols = min(2, n)
+    nrows = int(np.ceil(n / ncols))
+    fig, axes = plt.subplots(nrows, ncols, figsize=(5 * ncols, 4 * nrows), squeeze=False)
+
+    for i, model_key in enumerate(models):
+        ax = axes[i // ncols][i % ncols]
+        row = calibration_df.loc[calibration_df["model"] == model_key].iloc[0]
+        nominals = []
+        empiricals = []
+        for q in (10, 50, 90):
+            nom = float(row.get(f"nominal_q{q:02d}", np.nan))
+            emp = float(row.get(f"empirical_q{q:02d}", np.nan))
+            if np.isfinite(nom) and np.isfinite(emp):
+                nominals.append(nom)
+                empiricals.append(emp)
+        ax.plot([0, 1], [0, 1], "k--", alpha=0.5, label="perfect")
+        ax.scatter(nominals, empiricals, s=60, zorder=3)
+        for nom, emp in zip(nominals, empiricals, strict=True):
+            ax.annotate(f"q{int(nom * 100)}", (nom, emp), textcoords="offset points", xytext=(4, 4))
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.set_aspect("equal")
+        ax.set_title(display_name(str(model_key)))
+        ax.set_xlabel("nominal quantile")
+        ax.set_ylabel("empirical coverage")
+        ax.grid(alpha=0.3)
+
+    for j in range(n, nrows * ncols):
+        axes[j // ncols][j % ncols].axis("off")
+
+    fig.suptitle("Reliability: empirical vs nominal quantile coverage", y=1.02)
+    fig.tight_layout()
+
+    if out_path is not None:
+        path = Path(out_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(path, dpi=dpi, bbox_inches="tight")
+
+    return fig, axes
+
+
+def save_reliability_figure(
+    calibration_df: pd.DataFrame,
+    *,
+    out_path: Path | str | None = None,
+) -> Path:
+    """Save side-by-side reliability diagram PNG."""
+    path = Path(out_path or RELIABILITY_FIGURE)
+    plot_reliability_diagram(calibration_df, out_path=path)
+    plt.close()
+    return path

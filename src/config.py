@@ -6,6 +6,15 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_RAW_DIR = PROJECT_ROOT / "data" / "raw"
 RESULTS_DIR = PROJECT_ROOT / "results"
 METRICS_CSV = RESULTS_DIR / "metrics.csv"
+TUNING_DIR = RESULTS_DIR / "tuning"
+DEEPAR_BEST_JSON = TUNING_DIR / "deepar_best.json"
+NHITS_BEST_JSON = TUNING_DIR / "nhits_best.json"
+TUNING_MANIFEST_JSON = TUNING_DIR / "budget_manifest.json"
+
+# Fair-fight DL tuning defaults (equal wall-clock per model)
+TUNING_WALL_CLOCK_SEC = 900  # 15 minutes
+TUNING_FOLDS: tuple[int, ...] = (1, 4, 8)
+TUNING_OBJECTIVE = "crps"
 
 HOUR_SEASON_COL = "hour_season"
 DEFAULT_TARGET_ENCODING_SMOOTHING = 10.0

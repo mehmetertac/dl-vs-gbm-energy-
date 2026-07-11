@@ -109,6 +109,32 @@ def collect_quantile_oof_for_folds(
     return out[list(OOF_COLUMNS)]
 
 
+def format_cv_oof(
+    oof: pd.DataFrame,
+    *,
+    model_key: str,
+    time_col: str = VALID_TIME_COL,
+) -> pd.DataFrame:
+    """Add model column and standardize OOF frame from CV collection."""
+    out = oof.copy()
+    out[time_col] = pd.to_datetime(out[time_col])
+    out["model"] = model_key
+    return out[list(OOF_COLUMNS)]
+
+
+def merge_cv_oof_into_parquet(
+    oof: pd.DataFrame,
+    *,
+    model_key: str,
+    path: Path | str | None = None,
+) -> Path:
+    """Format CV OOF rows and merge into the shared predictions parquet."""
+    out_path = Path(path or OOF_PREDICTIONS_PARQUET)
+    formatted = format_cv_oof(oof, model_key=model_key)
+    existing = load_oof_predictions(out_path) if out_path.exists() else None
+    return save_oof_predictions(merge_oof_by_model(existing, formatted), out_path)
+
+
 def save_oof_predictions(
     oof: pd.DataFrame,
     path: Path | str | None = None,

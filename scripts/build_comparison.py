@@ -17,6 +17,10 @@ if check_python_version() != 0:
     raise SystemExit(1)
 
 from config import METRICS_CSV, N_SPLITS  # noqa: E402
+from evaluation.calibration import (  # noqa: E402
+    calibration_table_from_oof,
+    save_calibration_table,
+)
 from evaluation.comparison import (  # noqa: E402
     OOF_PREDICTIONS_PARQUET,
     build_master_comparison_table,
@@ -32,7 +36,7 @@ from evaluation.oof import (  # noqa: E402
     merge_oof_by_model,
     save_oof_predictions,
 )
-from evaluation.plots import save_forecast_band_figures  # noqa: E402
+from evaluation.plots import save_forecast_band_figures, save_reliability_figure  # noqa: E402
 from features import (  # noqa: E402
     build_load_modeling_table,
     build_load_series_frame,
@@ -194,6 +198,15 @@ def main(argv: list[str] | None = None) -> int:
             existing=oof_path if oof_path.exists() else None,
         )
         print(f"OOF predictions:  {oof_path}")
+
+    if oof_path.exists():
+        oof = load_oof_predictions(oof_path)
+        cal_table = calibration_table_from_oof(oof)
+        cal_path = save_calibration_table(cal_table)
+        log.info("Wrote calibration table to %s", cal_path)
+        print(f"Calibration table: {cal_path}")
+        rel_path = save_reliability_figure(cal_table)
+        print(f"Reliability plot:  {rel_path}")
 
     if args.skip_plots:
         return 0

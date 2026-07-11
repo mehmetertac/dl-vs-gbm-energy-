@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -19,6 +20,7 @@ from config import (
     TARGET_COL,
     VALID_TIME_COL,
 )
+from evaluation.tuning import load_best_params
 from features.load_features import calendar_feature_columns
 from models.quantile_order import enforce_quantile_order
 
@@ -40,6 +42,20 @@ class DeepARConfig:
     num_layers: int = 2
     random_seed: int = RANDOM_SEED
     freq: str = "1h"
+
+
+def deepar_config_from_params(params: dict[str, Any] | None) -> DeepARConfig:
+    """Build :class:`DeepARConfig` from tuning ``best_params`` (unknown keys ignored)."""
+    if not params:
+        return DeepARConfig()
+    allowed = {f.name for f in fields(DeepARConfig)}
+    filtered = {k: v for k, v in params.items() if k in allowed}
+    return DeepARConfig(**filtered)
+
+
+def load_deepar_config(path: Path | str | None) -> DeepARConfig:
+    """Load tuned DeepAR config from JSON; fall back to defaults."""
+    return deepar_config_from_params(load_best_params(path))
 
 
 def quantiles_from_samples(
