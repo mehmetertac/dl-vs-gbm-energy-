@@ -50,7 +50,7 @@ class NHiTSConfig:
 def _build_nhits_model(cfg: NHiTSConfig):
     """Instantiate a probabilistic N-HiTS model with pinball loss."""
     from darts.models import NHiTSModel
-    from darts.utils.likelihood_models.torch import QuantileRegression
+    from darts.utils.likelihood_models import QuantileRegression
 
     kwargs: dict = {
         "input_chunk_length": cfg.input_chunk_length,

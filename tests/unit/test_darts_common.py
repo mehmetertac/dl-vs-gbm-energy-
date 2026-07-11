@@ -5,7 +5,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+import pandas as pd
+
 from models.darts_common import (
+    _darts_ready_dataframe,
+    frame_to_target_series,
     min_train_length,
     point_forecast_to_quantiles,
     quantiles_from_quantile_matrix,
@@ -70,3 +74,30 @@ def test_quantiles_from_quantile_matrix_missing_level_raises() -> None:
 
 def test_min_train_length() -> None:
     assert min_train_length(336, 24) == 360
+
+
+def test_darts_ready_dataframe_strips_tz() -> None:
+    df = pd.DataFrame(
+        {
+            "valid_time": pd.date_range(
+                "2024-01-01", periods=3, freq="h", tz="Europe/Berlin"
+            ),
+            "load_mw": [1.0, 2.0, 3.0],
+        }
+    )
+    ready = _darts_ready_dataframe(df, "valid_time")
+    assert ready["valid_time"].dt.tz is None
+
+
+def test_frame_to_target_series_accepts_berlin_tz() -> None:
+    pytest.importorskip("darts")
+    df = pd.DataFrame(
+        {
+            "valid_time": pd.date_range(
+                "2024-01-01", periods=48, freq="h", tz="Europe/Berlin"
+            ),
+            "load_mw": np.linspace(100.0, 200.0, 48),
+        }
+    )
+    ts = frame_to_target_series(df)
+    assert len(ts) == 48

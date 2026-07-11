@@ -11,6 +11,23 @@ from config import QUANTILES, TARGET_COL, VALID_TIME_COL
 from models.quantile_order import enforce_quantile_order
 
 
+def _darts_ready_dataframe(
+    df: pd.DataFrame,
+    time_col: str,
+) -> pd.DataFrame:
+    """Return a copy with a timezone-naive UTC datetime column for Darts.
+
+    Darts ``TimeSeries.from_dataframe`` cannot handle ``datetime64[..., tz]``
+    numpy dtypes (e.g. ``Europe/Berlin`` from the Week 1 parquet).
+    """
+    out = df.copy()
+    ts = pd.to_datetime(out[time_col])
+    if ts.dt.tz is not None:
+        ts = ts.dt.tz_convert("UTC").dt.tz_localize(None)
+    out[time_col] = ts
+    return out
+
+
 def frame_to_target_series(
     df: pd.DataFrame,
     *,
@@ -29,8 +46,9 @@ def frame_to_target_series(
     """
     from darts import TimeSeries
 
+    ready = _darts_ready_dataframe(df, time_col)
     return TimeSeries.from_dataframe(
-        df,
+        ready,
         time_col=time_col,
         value_cols=[target_col],
         freq="h",
@@ -59,8 +77,9 @@ def frame_to_past_covariates(
     from darts import TimeSeries
 
     cols = list(covariate_cols)
+    ready = _darts_ready_dataframe(df, time_col)
     return TimeSeries.from_dataframe(
-        df,
+        ready,
         time_col=time_col,
         value_cols=cols,
         freq="h",
