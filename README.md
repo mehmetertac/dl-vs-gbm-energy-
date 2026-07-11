@@ -129,27 +129,27 @@ See [`results/comparison_table.md`](results/comparison_table.md) for the full ta
 
 Until all four model scripts have run, missing models appear with blank metrics and a warning in the build log.
 
-### Point forecast comparison (legacy summary)
+**Latest run (July 2026):** all four models scored via `py scripts/run_fast_path.py`. GBM wins on MAE, CRPS, PI coverage (least bad), and train time.
+
+### Point forecast comparison
 
 | Model | MAE (MW) | RMSE (MW) | MAPE (%) | Train time (8 folds) | Deployment complexity |
 |-------|----------|-----------|----------|----------------------|----------------------|
-| LightGBM-quantile | **969** | **1,250** | **1.88** | ~18 s (CPU) | Low (CPU, single binary) |
-| DeepAR | — | — | — | — | Medium (PyTorch + GluonTS) |
-| N-HiTS | — | — | — | — | Medium (PyTorch + Darts) |
-| N-BEATS (point) | — | — | — | — | Medium (PyTorch + Darts; reference only) |
-
-*Populate via `py scripts/build_comparison.py` after scoring all models.*
+| LightGBM-quantile | **969** | **1,250** | **1.9** | **6.8 s** (CPU) | Low (CPU, single binary) |
+| N-HiTS | 3,723 | 4,266 | 7.1 | 2.6 h | Medium (PyTorch + Darts) |
+| N-BEATS (point) | 3,931 | 4,372 | 7.6 | 1.8 h | Medium (PyTorch + Darts; reference only) |
+| DeepAR | 4,238 | 4,880 | 8.2 | 2.4 h | Medium (PyTorch + GluonTS) |
 
 ### Probabilistic forecast comparison
 
 | Model | Pinball (q=0.5) | CRPS | 80% PI coverage | Train time / fold |
 |-------|-----------------|------|-----------------|-------------------|
-| LightGBM-quantile | **484** | **563** | **70.3%** | ~2.3 s mean |
-| DeepAR | — | — | — | — |
-| N-HiTS | — | — | — | — |
-| N-BEATS (point) | — | — | ~0% (degenerate) | — |
+| LightGBM-quantile | **484** | **563** | **70.3%** | 0.9 s mean |
+| N-HiTS | 1,862 | 2,282 | 52.1% | 1,184 s mean |
+| DeepAR | 2,119 | 2,759 | 41.1% | 1,065 s mean |
+| N-BEATS (point) | 1,965 | 3,145 | 0.0% (degenerate) | 821 s mean |
 
-*PI coverage uses P10–P90 interval (nominal 80%). LightGBM is slightly under-calibrated on this run — DL comparison uses the same harness. N-BEATS emits P10=P50=P90 by design (point-only reference).*
+*PI coverage uses P10–P90 interval (nominal 80%). See [`results/calibration_table.csv`](results/calibration_table.csv) and [`results/figures/reliability_diagram.png`](results/figures/reliability_diagram.png) for per-quantile reliability. DL tuned with 15 min Optuna budget (1 trial each); GBM untuned defaults.*
 
 ### Probabilistic vs point DL
 

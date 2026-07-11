@@ -47,6 +47,14 @@ data/raw/*
 results/*
 !results/.gitkeep
 !results/metrics.csv
+!results/comparison_table.csv
+!results/comparison_table.md
+!results/calibration_table.csv
+!results/oof_predictions.parquet
+!results/tuning/
+!results/tuning/**
+!results/figures/
+!results/figures/**
 
 # Testing / coverage
 .pytest_cache/

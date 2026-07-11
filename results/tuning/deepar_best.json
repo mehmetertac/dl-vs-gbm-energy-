@@ -1,0 +1,24 @@
+{
+  "model": "deepar",
+  "objective": "crps",
+  "best_value": 3077.1845525920144,
+  "best_params": {
+    "context_length": 288,
+    "epochs": 20,
+    "hidden_size": 32,
+    "learning_rate": 0.00018408992080552527
+  },
+  "budget": {
+    "wall_clock_sec": 900,
+    "tuning_folds": [
+      1,
+      4,
+      8
+    ],
+    "objective": "crps",
+    "seed": 42,
+    "gbm_tuned": false
+  },
+  "n_trials": 1,
+  "elapsed_sec": 3492.230047499761
+}

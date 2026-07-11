@@ -1,8 +1,8 @@
 # What this means in dispatch and market terms
 
-This note translates the numbers in [`results/comparison_table.csv`](../results/comparison_table.csv) into decisions a **dispatcher** (reserve / balancing) or **trader** (day-ahead bidding) might care about. It uses measured metrics where available and explicit assumptions everywhere else.
+This note translates the numbers in [`results/comparison_table.csv`](../results/comparison_table.csv) into decisions a **dispatcher** (reserve / balancing) or **trader** (day-ahead bidding) might care about. All four models are scored on identical rolling-origin test windows after the fast-path run (`py scripts/run_fast_path.py`).
 
-**Status:** Only **LightGBM-quantile** is scored today. DeepAR, N-HiTS, and N-BEATS rows are empty until you run the remaining `run_*.py` scripts and `py scripts/build_comparison.py`. The framework below updates automatically when those rows fill in.
+**Status:** Full comparison complete — LightGBM, DeepAR, N-HiTS, and N-BEATS (point reference). See [`results/comparison_table.md`](../results/comparison_table.md), [`results/calibration_table.csv`](../results/calibration_table.csv), and [`results/figures/reliability_diagram.png`](../results/figures/reliability_diagram.png).
 
 ---
 
@@ -10,20 +10,22 @@ This note translates the numbers in [`results/comparison_table.csv`](../results/
 
 We forecast **DE_LU hourly load** (`load_mw`) **24 hours ahead** on eight identical rolling-origin test days ([`src/evaluation/cv.py`](../src/evaluation/cv.py)). Every model is judged on the same out-of-sample windows; training length may differ (GBM: 1,440 h sliding; DL: expanding history).
 
+**Tuning honesty:** DeepAR and N-HiTS each received a **15 min Optuna wall-clock budget** optimizing **CRPS** on folds 1, 4, 8 ([`results/tuning/budget_manifest.json`](../results/tuning/budget_manifest.json)). GBM used published defaults (no tuning). In practice each DL model completed **one trial** (~58 min) because a single trial exceeded the cap. Treat DL numbers as **fair-effort but shallow search**, not fully tuned production models.
+
 ---
 
 ## Point error → money
 
-### Measured baseline (LightGBM-quantile)
+### Measured comparison (8-fold means)
 
-| Metric | Value |
-|--------|------:|
-| MAE (P50) | **969 MW** |
-| MAPE | **1.9%** |
-| Implied mean load (MAE ÷ MAPE) | **~51,400 MW** |
-| Train time (8 folds, CPU) | **18 s** |
+| Model | MAE (MW) | MAPE | Δ MAE vs GBM | Train (8 folds, CPU) |
+|-------|----------|------|--------------|----------------------|
+| **LightGBM-quantile** | **969** | **1.9%** | — | **6.8 s** |
+| N-HiTS | 3,723 | 7.1% | +2,755 MW worse | 2.6 h |
+| N-BEATS (point) | 3,931 | 7.6% | +2,962 MW worse | 1.8 h |
+| DeepAR | 4,238 | 8.2% | +3,270 MW worse | 2.4 h |
 
-At ~2% MAPE on calendar-only features, the tabular baseline is already **strong** for day-ahead scheduling. A trader bidding near P50 is rarely more than ~1 GW wrong on average across the 24-hour strip—material at DE scale, but not catastrophic without compounding other errors.
+At ~2% MAPE on calendar-only features, the tabular baseline is already **strong** for day-ahead scheduling. All three DL challengers are **materially worse** on P50 — not marginal noise, but multi-GW degradation.
 
 ### Imbalance cost proxy (illustrative)
 
@@ -33,11 +35,11 @@ At ~2% MAPE on calendar-only features, the tabular baseline is already **strong*
 |----------|---------|------:|
 | **Incremental benefit** of Δ MAE improvement | Δ MW × 24 h × EUR 80/MWh | EUR **1,920 × Δ** per day |
 | **Breakeven Δ MAE** vs EUR 50k/yr DL ops | (50k ÷ 365) ÷ (24 × 80) | **~0.1 MW** |
-| **Upper-bound exposure proxy** if every MW of MAE cleared at full price | 969 × 24 × 80 | **~EUR 1.86M/day** |
+| **Upper-bound exposure proxy** (GBM) | 969 × 24 × 80 | **~EUR 1.86M/day** |
 
-The last row is **not** a forecast of actual imbalance charges—it scales total MAE as if all forecast error were settled at the proxy price. Real netting, gate closures, and bid structure reduce cash impact. Use it for **order-of-magnitude**, not P&L.
+The last row is **not** a forecast of actual imbalance charges—it scales total MAE as if all forecast error were settled at the proxy price. Real netting, gate closures, and bid structure reduce cash impact.
 
-**Breakeven on ops cost alone is a low bar (~0.1 MW):** at EUR 50k/year incremental DL MLOps, almost any measurable MAE win pays back on paper. The harder gates are below: **tail calibration**, **serving complexity**, and **whether DL beats 969 MW at all** (unknown until scored).
+**Breakeven on ops cost alone is a low bar (~0.1 MW):** economics alone won't justify bad engineering. The measured DL gap is **thousands of MW**, not tens.
 
 Regenerate bullets from current CSV:
 
@@ -51,74 +53,90 @@ py scripts/print_tradeoff.py --imbalance-eur 80 --annual-ops-eur 50000
 
 Point MAE alone under-specifies risk for dispatch.
 
-### PI coverage (P10–P90)
+### PI coverage (P10–P90 interval)
 
-| Model | PI coverage | Nominal |
-|-------|------------:|--------:|
-| LightGBM-quantile | **70.3%** | 80% |
+| Model | PI coverage | Nominal | Verdict |
+|-------|------------:|--------:|---------|
+| **LightGBM-quantile** | **70.3%** | 80% | Too narrow, **best of four** |
+| N-HiTS | 52.1% | 80% | Worse — intervals far too tight |
+| DeepAR | 41.1% | 80% | Worse |
+| N-BEATS (point) | 0.0% | 80% | Degenerate (P10=P50=P90 by design) |
 
-The GBM interval is **too narrow**: actual load falls outside P10–P90 roughly **30%** of the time instead of the target **20%**. For a dispatcher sizing **spinning reserve** or a trader hedging **tail risk**, that is **under-coverage**—you would hold **less** safety margin than the forecast claims.
+GBM intervals are **under-calibrated** (70% vs 80% target), but DL probabilistic models **did not fix this**—they made tail risk worse on the same test slices.
 
-**Decision:** Even if DL matched GBM on MAE, it would need **PI coverage in the 78–82% band** without MAE regression to justify a switch on probabilistic grounds.
+### Reliability (empirical vs nominal quantile coverage)
 
-### CRPS (563 for GBM)
+From pooled OOF across all 8 folds ([`results/calibration_table.csv`](../results/calibration_table.csv)):
 
-CRPS integrates pinball loss across P10/P50/P90 ([`src/evaluation/metrics.py`](../src/evaluation/metrics.py)). Lower is better. It penalizes **both** median miss and miscalibrated tails—closer to how reserve desks think than MAE alone.
+| Model | q10 (nom → emp) | q50 (nom → emp) | q90 (nom → emp) |
+|-------|-----------------|-----------------|-----------------|
+| LightGBM | 10% → **21%** | 50% → **58%** | 90% → **92%** |
+| N-HiTS | 10% → **35%** | 50% → **74%** | 90% → **88%** |
+| DeepAR | 10% → **41%** | 50% → **58%** | 90% → **82%** |
+| N-BEATS | 65% → 65% | 65% → 65% | 65% → 65% |
 
-Compare CRPS across models once DeepAR and N-HiTS rows exist. A DL model that shaves 20 MW off MAE but widens tail error can still **lose** on CRPS.
+**Reading the reliability diagram:** points on the diagonal = well calibrated. GBM is **over-confident** (empirical coverage above nominal at q10/q50, meaning intervals too narrow). N-HiTS pushes q50 empirical to **74%** (median forecast too low — load exceeds P50 too often). N-BEATS collapses to a single point (degenerate bands).
+
+### CRPS (lower is better)
+
+| Model | CRPS | vs GBM |
+|-------|-----:|--------|
+| **LightGBM-quantile** | **563** | — |
+| N-HiTS | 2,282 | 4.1× worse |
+| DeepAR | 2,759 | 4.9× worse |
+| N-BEATS (point) | 3,145 | 5.6× worse |
+
+CRPS integrates pinball loss across P10/P50/P90 ([`src/evaluation/metrics.py`](../src/evaluation/metrics.py)). It penalizes **both** median miss and miscalibrated tails. DL did not trade MAE for better tails — it lost on **both**.
 
 ### N-BEATS point reference
 
-[`src/models/nbeats.py`](../src/models/nbeats.py) deliberately collapses P10=P50=P90 (MSELoss only). It may achieve reasonable P50 MAE but provides **no usable uncertainty** for interval-based reserve rules—expect ~0% effective PI coverage on quantile metrics. It exists to show the **probabilistic gap**, not to deploy.
+[`src/models/nbeats.py`](../src/models/nbeats.py) deliberately collapses P10=P50=P90 (MSELoss only). It confirms the **probabilistic gap**: point DL without a quantile head cannot support interval-based reserve rules.
 
 ---
 
 ## Complexity tax
 
-| Cost | LightGBM (measured) | Deep learning (expected) |
-|------|--------------------:|-------------------------|
-| Train (8 folds, CPU) | **18 s** | **10²–10³×** (PyTorch + Lightning; see DeepAR tuning note) |
+| Cost | LightGBM (measured) | Deep learning (measured) |
+|------|--------------------:|-------------------------:|
+| Train (8 folds, CPU) | **6.8 s** | **1.8–2.6 h** (820–1,184 s/fold) |
 | Serve | Single binary, ms latency | PyTorch + GluonTS/Darts, versioning, drift monitoring |
 | Team | sklearn / LightGBM fluency | GPU ops, calibration dashboards, retraining pipelines |
 | Dependencies | Low | Medium ([`comparison_table.csv`](../results/comparison_table.csv) `deploy_complexity` column) |
 
-**Measured fact:** GBM retrains the full backtest in **under 20 seconds** on CPU. DL retrains for **plot folds alone** take **minutes to hours** per model ([`scripts/build_comparison.py`](../scripts/build_comparison.py) `--export-oof`).
+**Measured fact:** GBM retrains the full backtest in **under 10 seconds** on CPU. DL retrains take **~1,000× longer per fold**. The fast path avoided a second OOF retrain pass by collecting predictions during CV.
 
 ---
 
-## Decision (today)
+## Decision (measured, July 2026 run)
 
-With **only GBM scored** and **no demonstrated DL uplift**:
+With **all four models scored** on calendar-only Week 1 features:
 
-1. **Trader (P50 bidding):** Stay on **LightGBM-quantile** until a challenger shows a **material MAE reduction** (tens of MW, not 0.1 MW) **on the same test windows**.
-2. **Dispatcher (tail risk):** GBM intervals are **not** well calibrated (70% vs 80% target). Fix calibration (wider quantiles, conformal scaling, or a better probabilistic head) before debating architecture. DL must prove **CRPS and PI coverage**, not just MAE.
-3. **Platform owner:** **Extra DL complexity is not justified** on calendar-only Week 1 features until [`comparison_table.csv`](../results/comparison_table.csv) shows concurrent gains on **MAE + CRPS + coverage**.
+1. **Trader (P50 bidding):** **Stay on LightGBM-quantile.** Best MAE (969 MW), best MAPE (1.9%), fastest retrain. N-HiTS is the least-bad DL model but still **+2,755 MW** worse — not deployable for day-ahead bidding on this feature set.
+2. **Dispatcher (tail risk):** GBM intervals are under-calibrated (70% vs 80%), but **DL made calibration worse**, not better. Fix GBM calibration (conformal scaling, wider quantiles) before paying any DL complexity tax. No DL model approached the 78–82% PI coverage band.
+3. **Platform owner:** **DL complexity is not justified** on this dataset and tuning budget. Concurrent losses on MAE, CRPS, and coverage. Revisit only with richer features (weather, holidays) or substantially deeper tuning.
 
 ---
 
 ## When DL might flip the answer
 
-Each hypothesis maps to a **measurable threshold** in the comparison table:
+Each hypothesis maps to a **measurable threshold** — none met in this run:
 
-| Hypothesis | Metric gate |
-|------------|-------------|
-| Longer history helps DL | MAE beats GBM by **> ~0.1 MW** (ops breakeven) **and** by **≥ ~50 MW** (material trading impact) |
-| Rich exogenous features | Requires weather/holidays **not in Week 1 parquet**—out of scope for current scoreboard |
-| Better tail calibration | **PI coverage 78–82%** with CRPS **≤ GBM** and MAE **≤ GBM** |
-| Probabilistic DL vs point DL | N-HiTS / DeepAR CRPS **< 563**; N-BEATS excluded (degenerate bands) |
+| Hypothesis | Metric gate | This run |
+|------------|-------------|----------|
+| Longer history helps DL | MAE beats GBM by ≥ ~50 MW | **Failed** — DL +2,755 to +3,270 MW |
+| Rich exogenous features | Requires weather/holidays not in parquet | **Not tested** |
+| Better tail calibration | PI coverage 78–82%, CRPS ≤ 563 | **Failed** — best DL 52% coverage, CRPS 2,282 |
+| Probabilistic DL vs point DL | N-HiTS/DeepAR CRPS < 563 | **Failed** |
 
 ---
 
 ## Update this doc
 
-After scoring all models:
+After re-running the pipeline:
 
 ```powershell
-py scripts/run_deepar.py -v
-py scripts/run_nhits.py -v
-py scripts/run_nbeats.py -v
-py scripts/build_comparison.py --skip-plots
-py scripts/print_tradeoff.py
+py scripts/run_fast_path.py -v
+py scripts/print_tradeoff.py --imbalance-eur 80 --annual-ops-eur 50000
 ```
 
-Paste refreshed bullets into the sections above or rerun this doc’s tables from [`results/comparison_table.md`](../results/comparison_table.md).
+Refresh tables from [`results/comparison_table.md`](../results/comparison_table.md) and [`results/calibration_table.csv`](../results/calibration_table.csv).

@@ -1,0 +1,24 @@
+{
+  "budget": {
+    "wall_clock_sec": 900,
+    "tuning_folds": [
+      1,
+      4,
+      8
+    ],
+    "objective": "crps",
+    "seed": 42,
+    "gbm_tuned": false
+  },
+  "note": "GBM baseline uses published defaults (no tuning budget). DL models share identical wall-clock caps and CRPS objective.",
+  "models": [
+    {
+      "model": "deepar",
+      "config": "C:\\Users\\mhmta\\cursor_projects\\dl-vs-gbm-energy\\results\\tuning\\deepar_best.json"
+    },
+    {
+      "model": "nhits",
+      "config": "C:\\Users\\mhmta\\cursor_projects\\dl-vs-gbm-energy\\results\\tuning\\nhits_best.json"
+    }
+  ]
+}

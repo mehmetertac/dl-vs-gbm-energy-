@@ -1,0 +1,24 @@
+{
+  "model": "nhits",
+  "objective": "crps",
+  "best_value": 2627.5986943385683,
+  "best_params": {
+    "input_chunk_length": 288,
+    "n_epochs": 20,
+    "layer_widths": 256,
+    "dropout": 0.031203728088487304
+  },
+  "budget": {
+    "wall_clock_sec": 900,
+    "tuning_folds": [
+      1,
+      4,
+      8
+    ],
+    "objective": "crps",
+    "seed": 42,
+    "gbm_tuned": false
+  },
+  "n_trials": 1,
+  "elapsed_sec": 3593.3112479001284
+}
