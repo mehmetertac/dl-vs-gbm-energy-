@@ -19,7 +19,7 @@ An **honest, reproducible head-to-head** of load forecasting on DE_LU hourly ele
 
 **Thesis:** Choose the right tool, not the trendiest one. Same test windows for every model; document the one principled training-window deviation (GBM sliding 60 days vs DL expanding history).
 
-**Deliverables:** master comparison table, calibration/reliability plots, forecast-band PNGs, dispatch narrative, tuning honesty record. Blog post still draft (README + narrative + figures are the backbone).
+**Deliverables:** master comparison table, calibration/reliability plots, forecast-band PNGs, dispatch narrative, tuning honesty record, blog post draft ([`docs/blog_when_dl_beats_gbm.md`](docs/blog_when_dl_beats_gbm.md)).
 
 ---
 
@@ -64,7 +64,7 @@ An **honest, reproducible head-to-head** of load forecasting on DE_LU hourly ele
 
 | Gap | Notes |
 |-----|-------|
-| External blog post | README + dispatch narrative + figures ready |
+| External blog post | Draft at [`docs/blog_when_dl_beats_gbm.md`](docs/blog_when_dl_beats_gbm.md); publish externally when ready |
 | Deeper DL tuning | 15 min budget yielded 1 trial each (~58 min/trial); need trial-level timeout |
 | Weather / holiday features | Most plausible DL uplift path; out of scope for Week 1 parquet |
 | GBM calibration fix | Conformal scaling to lift 70% → ~80% PI coverage |
@@ -210,7 +210,7 @@ Read **[AGENTS.md](AGENTS.md)** before committing.
 - [x] Run full comparison (`run_fast_path.py`)
 - [x] Update `docs/dispatch_narrative.md` with measured DL numbers
 - [x] Generate calibration + forecast-band figures
-- [ ] Draft external blog post from README + dispatch narrative + plots
+- [x] Draft external blog post ([`docs/blog_when_dl_beats_gbm.md`](docs/blog_when_dl_beats_gbm.md))
 - [ ] GBM conformal calibration experiment (lift 70% → ~80% PI coverage)
 - [ ] Trial-level timeout in Optuna (prevent single trial exceeding wall-clock budget)
 - [ ] Weather/holiday feature branch if pursuing DL uplift
@@ -221,7 +221,8 @@ Read **[AGENTS.md](AGENTS.md)** before committing.
 
 | Document | Purpose |
 |----------|---------|
-| [README.md](README.md) | Thesis, methodology, setup, results |
+| [README.md](README.md) | Comparison framing, architecture diagram, results, reproduce guide |
+| [docs/blog_when_dl_beats_gbm.md](docs/blog_when_dl_beats_gbm.md) | External blog post draft |
 | [WEEK_04_REFLECTION.md](WEEK_04_REFLECTION.md) | Week 4 build summary |
 | [docs/dispatch_narrative.md](docs/dispatch_narrative.md) | Trader/dispatcher translation (updated) |
 | [AGENTS.md](AGENTS.md) | Contributor rules |
